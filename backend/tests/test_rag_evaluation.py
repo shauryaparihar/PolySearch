@@ -267,6 +267,10 @@ def test_v2_benchmark_keeps_v1_verbatim_and_adds_thirty():
     bench = load_benchmark(v2_path)
     assert bench.version == "rag-v2" and len(bench.cases) == 60
     assert bench.by_category() == {
-        "direct": 14, "cross_language": 16, "multi_evidence": 8, "unanswerable": 14, "adversarial": 8,
-    }  # fmt: skip
+        "direct": 14,
+        "cross_language": 16,
+        "multi_evidence": 8,
+        "unanswerable": 14,
+        "adversarial": 8,
+    }
     assert load_benchmark(BENCHMARK).version == "rag-v1"
