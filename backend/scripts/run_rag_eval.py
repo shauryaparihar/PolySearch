@@ -88,7 +88,11 @@ def main(argv: list[str] | None = None) -> int:
         plan = estimate(settings, len(benchmark.cases), configs)
         client = build_llm_client(settings)
         if client is None:
-            print("live run needs LLM_BASE_URL, LLM_API_KEY and LLM_MODEL", file=sys.stderr)
+            print(
+                "live run needs RAG_ENABLED=true, LLM_API_KEY and LLM_MODEL "
+                "(plus LLM_BASE_URL unless LLM_PROVIDER=anthropic)",
+                file=sys.stderr,
+            )
             return 2
         if not args.approved_paid_run:
             print(f"NOT RUN. A live run would make up to {plan['requests_worst_case']} paid "

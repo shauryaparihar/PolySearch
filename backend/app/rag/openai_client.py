@@ -83,10 +83,14 @@ class OpenAICompatibleClient:
         return LLMResponse(text=text, usage=tokens, model=self.model)
 
 
-def build_llm_client(settings) -> OpenAICompatibleClient | None:
+def build_llm_client(settings):
     """A real client only when answers are enabled and fully configured; otherwise None."""
     if not settings.rag_configured:
         return None
+    if settings.llm_provider == "anthropic":
+        from app.rag.anthropic_client import AnthropicClient
+
+        return AnthropicClient(settings.llm_api_key.get_secret_value(), settings.llm_model)
     return OpenAICompatibleClient(
         settings.llm_base_url,
         settings.llm_api_key.get_secret_value(),

@@ -84,6 +84,8 @@ class Settings(BaseSettings):
 
     # ---- optional citation-backed answers (RAG). Disabled by default; search never needs these.
     rag_enabled: bool = False
+    # "openai-compatible" (needs LLM_BASE_URL) or "anthropic" (Claude through the official SDK).
+    llm_provider: Literal["openai-compatible", "anthropic"] = "openai-compatible"
     llm_base_url: str | None = None  # OpenAI-compatible endpoint root, e.g. https://host/v1
     llm_api_key: SecretStr | None = None  # never printed: SecretStr hides it in repr and logs
     llm_model: str | None = None
@@ -149,9 +151,8 @@ class Settings(BaseSettings):
     @property
     def rag_configured(self) -> bool:
         """True only when answers are switched on AND a provider is fully configured."""
-        return bool(
-            self.rag_enabled and self.llm_base_url and self.llm_api_key and self.llm_model
-        )
+        has_endpoint = self.llm_provider == "anthropic" or bool(self.llm_base_url)
+        return bool(self.rag_enabled and has_endpoint and self.llm_api_key and self.llm_model)
 
     @model_validator(mode="after")
     def _validate_deployment(self) -> Settings:
