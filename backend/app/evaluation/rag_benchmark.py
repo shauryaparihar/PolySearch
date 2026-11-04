@@ -126,7 +126,9 @@ def load_benchmark(path: Path) -> Benchmark:
     ids = [c.id for c in cases]
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate case ids")
-    return Benchmark(version=BENCHMARK_VERSION, cases=cases, sha256=file_sha256(path))
+    folder = path.parent.name  # benchmark/rag/v2/cases.jsonl -> "rag-v2"
+    version = f"rag-{folder}" if re.fullmatch(r"v\d+", folder) else BENCHMARK_VERSION
+    return Benchmark(version=version, cases=cases, sha256=file_sha256(path))
 
 
 def validate_against_corpus(

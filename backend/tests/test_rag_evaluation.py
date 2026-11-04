@@ -256,3 +256,17 @@ def test_budget_reservation_estimate_is_more_cautious_than_chunk_sizing():
     text = "x" * 1000
     assert estimate_request_tokens(text) == 400 > estimate_tokens(text) == 334
     assert estimate_request_tokens("") == 0
+
+
+def test_v2_benchmark_keeps_v1_verbatim_and_adds_thirty():
+    root = BENCHMARK.parents[1]
+    v1 = BENCHMARK.read_text(encoding="utf-8").splitlines()
+    v2_path = root / "v2/cases.jsonl"
+    v2 = v2_path.read_text(encoding="utf-8").splitlines()
+    assert v2[: len(v1)] == v1  # v1 stays frozen inside v2
+    bench = load_benchmark(v2_path)
+    assert bench.version == "rag-v2" and len(bench.cases) == 60
+    assert bench.by_category() == {
+        "direct": 14, "cross_language": 16, "multi_evidence": 8, "unanswerable": 14, "adversarial": 8,
+    }  # fmt: skip
+    assert load_benchmark(BENCHMARK).version == "rag-v1"
