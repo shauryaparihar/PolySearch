@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, describeError } from "../api/errors";
 import { createClient } from "../api/client";
-import { apiError, bodyOf, clientWith, json, result, searchResponse } from "../testing/fixtures";
+import { answerBody, apiError, bodyOf, clientWith, json, result, searchResponse } from "../testing/fixtures";
 
 const params = { query: "volcano", queryLanguage: "en" as const, targetLanguages: ["es" as const, "fr" as const], mode: null, pageSize: 10 };
 
@@ -117,5 +117,38 @@ describe("error handling", () => {
       expect(m).not.toMatch(/server text|secret/);
     }
     expect(messages[0]).toContain("3 seconds");
+  });
+});
+
+describe("answer client", () => {
+  it("posts only the question, filters and result flag, and parses the reply", async () => {
+    const { client, fetchImpl } = clientWith({ "POST /api/v1/answers": () => json(answerBody()) });
+    const out = await client.answer({ question: "Why?", languages: ["en"], retrievalMode: "hybrid" });
+    expect(out.citations).toHaveLength(2);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe("http://api.test/api/v1/answers");
+    expect(bodyOf(init!)).toEqual({
+      question: "Why?", languages: ["en"], retrieval_mode: "hybrid", include_search_results: false,
+    });
+  });
+
+  it("omits retrieval_mode when the default is wanted and surfaces API errors", async () => {
+    const ok = clientWith({ "POST /api/v1/answers": () => json(answerBody()) });
+    await ok.client.answer({ question: "Why?", languages: ["en"], retrievalMode: null });
+    expect(bodyOf(ok.fetchImpl.mock.calls[0][1]!)).not.toHaveProperty("retrieval_mode");
+    const bad = clientWith({ "POST /api/v1/answers": () => apiError(429, "RATE_LIMITED") });
+    await expect(bad.client.answer({ question: "Why?", languages: ["en"], retrievalMode: null })).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+    });
+  });
+
+  it("sends feedback with an optional reason", async () => {
+    const { client, fetchImpl } = clientWith({ "PUT /api/v1/answers/:id/feedback": () => json({}) });
+    await client.answerFeedback("run-1", "helpful");
+    await client.answerFeedback("run-1", "not_helpful", "unclear");
+    expect(fetchImpl.mock.calls.map(([, i]) => bodyOf(i!))).toEqual([
+      { rating: "helpful" },
+      { rating: "not_helpful", reason: "unclear" },
+    ]);
   });
 });

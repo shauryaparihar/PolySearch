@@ -64,3 +64,58 @@ export interface ClickResponse {
 }
 
 export type FeedbackLabel = "relevant" | "not_relevant";
+
+// ------------------------------------------------------------------ answer mode (opt-in)
+export interface AnswerParams {
+  question: string;
+  languages: Language[];
+  retrievalMode: Mode | null;
+}
+
+export interface Citation {
+  label: string; // local label such as "P1"
+  passage_id: string;
+  document_id: string;
+  title: string;
+  language: Language;
+  source_url: string; // http(s) only, checked when parsed
+  excerpt: string; // the exact stored passage text: plain text, never HTML
+}
+
+export interface AnswerClaim {
+  text: string;
+  citation_labels: string[];
+}
+
+export interface AnswerVersions {
+  index_version: string | null;
+  passage_artifact_version: string | null;
+  prompt_version: string;
+  context_builder_version: string;
+  provider: string | null;
+  model: string | null;
+}
+
+export interface TokenUsage {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+}
+
+export interface AnswerResponse {
+  run_id: string;
+  answer: string | null;
+  claims: AnswerClaim[];
+  citations: Citation[];
+  abstained: boolean;
+  abstention_reason: string | null; // a code; unknown codes get a generic message
+  fallback_used: boolean;
+  fallback_reason: string | null;
+  versions: AnswerVersions;
+  total_ms: number;
+  token_usage: TokenUsage | null;
+  cache_status: "hit" | "miss" | "bypass";
+}
+
+export type AnswerRating = "helpful" | "not_helpful";
+export type AnswerComplaint = "inaccurate" | "missing_citation" | "unclear" | "other";

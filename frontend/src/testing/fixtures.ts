@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { createClient } from "../api/client";
-import type { ResultItem, SearchResponse } from "../api/types";
+import type { AnswerResponse, ResultItem, SearchResponse } from "../api/types";
 
 export const BASE = "http://api.test";
 
@@ -59,7 +59,8 @@ export function mockFetch(routes: Record<string, Handler>) {
     const url = new URL(String(input));
     const path = url.pathname
       .replace(/\/searches\/[^/]+\/feedback\/[^/]+/, "/searches/:id/feedback/:id")
-      .replace(/\/searches\/[^/]+\/(results|clicks)/, "/searches/:id/$1");
+      .replace(/\/searches\/[^/]+\/(results|clicks)/, "/searches/:id/$1")
+      .replace(/\/answers\/[^/]+\/feedback/, "/answers/:id/feedback");
     const key = `${(init.method ?? "GET").toUpperCase()} ${path}`;
     const handler = routes[key];
     if (!handler) throw new Error(`unrouted request: ${key}`);
@@ -74,3 +75,63 @@ export function clientWith(routes: Record<string, Handler>) {
 }
 
 export const bodyOf = (init: RequestInit) => JSON.parse(String(init.body));
+
+const wire = (r: AnswerResponse) => ({
+  run_id: r.run_id,
+  answer: r.answer,
+  claims: r.claims,
+  citations: r.citations,
+  abstained: r.abstained,
+  abstention_reason: r.abstention_reason,
+  fallback_used: r.fallback_used,
+  fallback_reason: r.fallback_reason,
+  search_results: null,
+  versions: r.versions,
+  latency: { total_ms: r.total_ms },
+  token_usage: r.token_usage,
+  cache_status: r.cache_status,
+});
+
+export function answerResponse(over: Partial<AnswerResponse> = {}): AnswerResponse {
+  return {
+    run_id: "22222222-2222-2222-2222-222222222222",
+    answer: "Vesuvius erupted in 79 AD. It destroyed Pompeii.",
+    claims: [
+      { text: "Vesuvius erupted in 79 AD.", citation_labels: ["P1"] },
+      { text: "It destroyed Pompeii.", citation_labels: ["P1", "P2"] },
+    ],
+    citations: [
+      {
+        label: "P1", passage_id: "p-1", document_id: "d-1", title: "Vesuvius", language: "en",
+        source_url: "https://en.wikipedia.org/wiki/Vesuvius",
+        excerpt: "Mount Vesuvius erupted in 79 AD and buried Pompeii.",
+      },
+      {
+        label: "P2", passage_id: "p-2", document_id: "d-2", title: "Pompeya", language: "es",
+        source_url: "https://es.wikipedia.org/wiki/Pompeya",
+        excerpt: "Pompeya fue destruida por la erupción del Vesubio.",
+      },
+    ],
+    abstained: false,
+    abstention_reason: null,
+    fallback_used: false,
+    fallback_reason: null,
+    versions: {
+      index_version: "idx-test", passage_artifact_version: "psg-test", prompt_version: "answer-prompt-v1",
+      context_builder_version: "context-v1", provider: "mock-extractive", model: "mock-extractive-v1",
+    },
+    total_ms: 42.4,
+    token_usage: { input_tokens: 120, output_tokens: 30, total_tokens: 150 },
+    cache_status: "miss",
+    ...over,
+  };
+}
+
+/** The JSON body the server sends for an AnswerResponse. */
+export const answerBody = (over: Partial<AnswerResponse> = {}) => wire(answerResponse(over));
+
+export const abstainedBody = (reason = "INSUFFICIENT_EVIDENCE") =>
+  answerBody({ answer: null, claims: [], citations: [], abstained: true, abstention_reason: reason });
+
+export const fallbackBody = (reason = "PROVIDER_TIMEOUT") =>
+  answerBody({ answer: null, claims: [], citations: [], fallback_used: true, fallback_reason: reason, cache_status: "bypass" });

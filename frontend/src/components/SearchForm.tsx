@@ -10,11 +10,13 @@ interface Props {
   client: ApiClient;
   busy: boolean;
   onSearch: (params: SearchParams) => void;
+  /** When given, an opt-in "Answer with AI" button appears next to Search. */
+  onAnswer?: (params: SearchParams) => void;
 }
 
 const othersOf = (lang: Language): Language[] => LANGUAGES.filter((l) => l !== lang);
 
-export function SearchForm({ client, busy, onSearch }: Props) {
+export function SearchForm({ client, busy, onSearch, onAnswer }: Props) {
   const id = useId();
   const [query, setQuery] = useState("");
   const [queryLanguage, setQueryLanguage] = useState<Language>("en");
@@ -43,7 +45,7 @@ export function SearchForm({ client, busy, onSearch }: Props) {
     setTargets((current) => (current.includes(lang) ? current.filter((l) => l !== lang) : [...current, lang]));
   }
 
-  function submit(text: string = query) {
+  function submit(text: string = query, withAnswer = false) {
     const trimmed = text.trim().replace(/\s+/g, " ");
     if (trimmed.length < MIN_PREFIX || trimmed.length > MAX_QUERY) {
       setProblem(`Enter between ${MIN_PREFIX} and ${MAX_QUERY} characters.`);
@@ -55,13 +57,15 @@ export function SearchForm({ client, busy, onSearch }: Props) {
     }
     setProblem(null);
     setSuppress(true);
-    onSearch({
+    const params: SearchParams = {
       query: trimmed,
       queryLanguage,
       targetLanguages: LANGUAGES.filter((l) => targets.includes(l)),
       mode: mode === "default" ? null : mode,
       pageSize,
-    });
+    };
+    if (withAnswer && onAnswer) onAnswer(params);
+    else onSearch(params);
   }
 
   function choose(suggestion: Suggestion) {
@@ -147,6 +151,11 @@ export function SearchForm({ client, busy, onSearch }: Props) {
         <button type="submit" aria-busy={busy}>
           {busy ? "Searching…" : "Search"}
         </button>
+        {onAnswer && (
+          <button type="button" className="secondary" onClick={() => submit(query, true)}>
+            Answer with AI
+          </button>
+        )}
       </div>
 
       <div className="filters">

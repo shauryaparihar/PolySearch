@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { createClient, type ApiClient } from "./api/client";
 import { ABORTED, ApiError, describeError } from "./api/errors";
 import type { SearchParams } from "./api/types";
+import { AnswerPanel, type AnswerState } from "./components/AnswerPanel";
 import { ResultsPanel, type ResultsView } from "./components/ResultsPanel";
 import { SearchForm } from "./components/SearchForm";
 
@@ -16,8 +17,40 @@ export default function App({ client: injected }: { client?: ApiClient }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const lastParams = useRef<SearchParams | null>(null);
   const inflight = useRef<AbortController | null>(null);
+  const [answer, setAnswer] = useState<AnswerState | null>(null);
+  const answerFlight = useRef<AbortController | null>(null);
 
-  async function runSearch(params: SearchParams) {
+  function cancelAnswer() {
+    answerFlight.current?.abort();
+    answerFlight.current = null;
+    setAnswer(null);
+  }
+
+  /** Answers are opt-in. The ordinary search always runs too, so the evidence stays visible and a
+   * failed or slow answer never blocks it. A newer question cancels the older answer, and a late
+   * reply from a cancelled request is dropped. */
+  async function runAnswer(params: SearchParams) {
+    cancelAnswer();
+    const controller = new AbortController();
+    answerFlight.current = controller;
+    setAnswer({ kind: "loading" });
+    void runSearch(params, true);
+    try {
+      const response = await client.answer(
+        { question: params.query, languages: params.targetLanguages, retrievalMode: params.mode },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setAnswer({ kind: "done", response });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === ABORTED) return;
+      if (controller.signal.aborted) return;
+      setAnswer({ kind: "error", message: describeError(error).message });
+    }
+  }
+
+  async function runSearch(params: SearchParams, keepAnswer = false) {
+    if (!keepAnswer) cancelAnswer();
     inflight.current?.abort(); // a newer search replaces an older one
     const controller = new AbortController();
     inflight.current = controller;
@@ -81,7 +114,8 @@ export default function App({ client: injected }: { client?: ApiClient }) {
         <p className="tagline">Search Wikipedia in English, Spanish or French and find the same topic in the other languages.</p>
       </header>
       <main>
-        <SearchForm client={client} busy={state.kind === "loading"} onSearch={runSearch} />
+        <SearchForm client={client} busy={state.kind === "loading"} onSearch={(p) => void runSearch(p)} onAnswer={runAnswer} />
+        {answer && <AnswerPanel state={answer} client={client} onCancel={cancelAnswer} />}
         {state.kind === "loading" && (
           <p role="status" className="message info">
             Searching…

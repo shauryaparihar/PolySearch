@@ -1,6 +1,10 @@
 import { ABORTED, ApiError, BAD_RESPONSE, NETWORK } from "./errors";
-import { parseClick, parseResultPage, parseSearchResponse, parseSuggestions } from "./parse";
+import { parseAnswer, parseClick, parseResultPage, parseSearchResponse, parseSuggestions } from "./parse";
 import type {
+  AnswerComplaint,
+  AnswerParams,
+  AnswerRating,
+  AnswerResponse,
   ClickResponse,
   FeedbackLabel,
   Language,
@@ -17,6 +21,9 @@ export interface ApiClient {
   /** Fire-and-forget safe: resolves/rejects but the UI never depends on it. */
   click(searchId: string, documentId: string, idempotencyKey: string): Promise<ClickResponse>;
   feedback(searchId: string, documentId: string, label: FeedbackLabel): Promise<void>;
+  /** Opt-in cited answer. Always resolves to a validated response or throws an ApiError. */
+  answer(params: AnswerParams, signal?: AbortSignal): Promise<AnswerResponse>;
+  answerFeedback(runId: string, rating: AnswerRating, reason?: AnswerComplaint): Promise<void>;
 }
 
 export interface ClientOptions {
@@ -103,6 +110,21 @@ export function createClient(options: ClientOptions = {}): ApiClient {
           keepalive: true, // lets the request finish even while the browser navigates away
         }),
       );
+    },
+    async answer(params, signal) {
+      const body: Record<string, unknown> = {
+        question: params.question,
+        languages: params.languages,
+        include_search_results: false, // the page already shows the normal results
+      };
+      if (params.retrievalMode) body.retrieval_mode = params.retrievalMode;
+      return parseAnswer(await request("/api/v1/answers", { method: "POST", body: JSON.stringify(body), signal }));
+    },
+    async answerFeedback(runId, rating, reason) {
+      await request(`/api/v1/answers/${encodeURIComponent(runId)}/feedback`, {
+        method: "PUT",
+        body: JSON.stringify(reason ? { rating, reason } : { rating }),
+      });
     },
     async feedback(searchId, documentId, label) {
       await request(`/api/v1/searches/${encodeURIComponent(searchId)}/feedback/${encodeURIComponent(documentId)}`, {

@@ -99,3 +99,28 @@ footer { margin: 2rem 0 1rem; color: var(--muted); font-size: 0.8rem; }
   .feedback { margin-left: 0; }
   .app { padding: 0.75rem; }
 }
+
+.secondary { background: transparent; color: var(--accent); }
+.answer { margin: 1rem 0; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 0.9rem; }
+.answer h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.answer h3 { margin: 0.75rem 0 0.4rem; font-size: 0.95rem; }
+.notice { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.85rem; }
+.claim { margin: 0.35rem 0; overflow-wrap: anywhere; }
+.cite { padding: 0 0.3rem; font-size: 0.8rem; border-radius: 4px; background: transparent; color: var(--accent); border: 1px solid var(--accent); vertical-align: baseline; }
+.cite[aria-expanded="true"] { background: var(--accent); color: var(--accent-text); }
+.sources { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.source { border: 1px solid var(--border); border-radius: 6px; }
+.source-toggle { width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; padding: 0.45rem 0.6rem; overflow-wrap: anywhere; }
+.source-toggle[aria-expanded="true"]::before { content: "▾ "; }
+.source-toggle[aria-expanded="false"]::before { content: "▸ "; }
+.source-body { padding: 0 0.6rem 0.5rem; }
+.source-body blockquote { margin: 0.25rem 0 0.4rem; padding-left: 0.6rem; border-left: 3px solid var(--border); overflow-wrap: anywhere; }
+.link-button { background: transparent; color: var(--info-text); border: 0; text-decoration: underline; padding: 0 0.25rem; }
+.details { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); }
+.details dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0 0; }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.answer-feedback { margin-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+.answer-feedback button { background: transparent; color: var(--accent); padding: 0.2rem 0.6rem; font-size: 0.85rem; }
+.answer-feedback button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.complaint select { font: inherit; padding: 0.25rem; }
+@media (max-width: 36rem) { .query-row .secondary { width: 100%; } }
