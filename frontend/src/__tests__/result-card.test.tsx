@@ -126,7 +126,7 @@ describe("safe rendering", () => {
     const cards = screen.getAllByTestId("result");
     const first = cards[0];
     expect(first.querySelector("script, img, b, i")).toBeNull();
-    expect(within(first).getByRole("heading", { level: 3 })).toHaveTextContent("<img src=x onerror=alert(1)>Volcán");
+    expect(within(first).getByRole("heading", { level: 2 })).toHaveTextContent("<img src=x onerror=alert(1)>Volcán");
     expect(first).toHaveTextContent("<script>alert('xss')</script><b>bold</b> &lt;i&gt; text");
     expect(document.querySelector("script:not([src])")).toBeNull();
   });

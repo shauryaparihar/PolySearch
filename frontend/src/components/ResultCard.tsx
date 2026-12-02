@@ -64,7 +64,7 @@ export function ResultCard({ item, searchId, client, attribution }: Props) {
     <li className="result" data-testid="result">
       <div className="result-head">
         <span className="rank">{item.rank}</span>
-        <h3>{item.title}</h3>
+        <h2>{item.title}</h2>
       </div>
       <p className="badges">
         <span className="badge">{LANGUAGE_NAMES[item.language]}</span>

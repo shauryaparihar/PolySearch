@@ -80,7 +80,7 @@ a { color: var(--accent); }
 .results { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .result { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 0.9rem; }
 .result-head { display: flex; gap: 0.6rem; align-items: baseline; }
-.result h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.result h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .rank { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.5rem; }
 .badges { margin: 0.3rem 0; display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.78rem; }
 .badge { border: 1px solid var(--border); border-radius: 999px; padding: 0 0.5rem; color: var(--muted); text-decoration: none; }
@@ -124,3 +124,5 @@ footer { margin: 2rem 0 1rem; color: var(--muted); font-size: 0.8rem; }
 .answer-feedback button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
 .complaint select { font: inherit; padding: 0.25rem; }
 @media (max-width: 36rem) { .query-row .secondary { width: 100%; } }
+
+.notice.demo { color: var(--info-text); background: var(--info-bg); padding: 0.3rem 0.5rem; border-radius: 6px; }

@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     # "production" turns on the strict checks in ``_validate_deployment`` below.
     environment: Literal["development", "production"] = "development"
 
-
     # Throwaway local-development credentials matching docker-compose.yml.
     database_url: str = (
         "postgresql+psycopg://polysearch:polysearch_dev@localhost:5433/polysearch_dev"
@@ -84,8 +83,9 @@ class Settings(BaseSettings):
 
     # ---- optional citation-backed answers (RAG). Disabled by default; search never needs these.
     rag_enabled: bool = False
-    # "openai-compatible" (needs LLM_BASE_URL) or "anthropic" (Claude through the official SDK).
-    llm_provider: Literal["openai-compatible", "anthropic"] = "openai-compatible"
+    # "openai-compatible" (needs LLM_BASE_URL), "anthropic" (Claude through the official SDK) or
+    # "mock": a free local demo that copies a sentence from the sources. Development only.
+    llm_provider: Literal["openai-compatible", "anthropic", "mock"] = "openai-compatible"
     llm_base_url: str | None = None  # OpenAI-compatible endpoint root, e.g. https://host/v1
     llm_api_key: SecretStr | None = None  # never printed: SecretStr hides it in repr and logs
     llm_model: str | None = None
@@ -122,8 +122,15 @@ class Settings(BaseSettings):
     rag_store_question_text: bool = False
 
     @field_validator(
-        "active_index_path", "artifact_root", "benchmark_dir", "cursor_secret", "admin_api_key",
-        "llm_base_url", "llm_api_key", "llm_model", "llm_input_price_per_mtok",
+        "active_index_path",
+        "artifact_root",
+        "benchmark_dir",
+        "cursor_secret",
+        "admin_api_key",
+        "llm_base_url",
+        "llm_api_key",
+        "llm_model",
+        "llm_input_price_per_mtok",
         "llm_output_price_per_mtok",
         mode="before",
     )
@@ -151,6 +158,8 @@ class Settings(BaseSettings):
     @property
     def rag_configured(self) -> bool:
         """True only when answers are switched on AND a provider is fully configured."""
+        if self.llm_provider == "mock":
+            return self.rag_enabled
         has_endpoint = self.llm_provider == "anthropic" or bool(self.llm_base_url)
         return bool(self.rag_enabled and has_endpoint and self.llm_api_key and self.llm_model)
 
@@ -170,6 +179,10 @@ class Settings(BaseSettings):
         if self.rag_reservation_ttl_seconds <= 2 * self.llm_timeout_seconds:
             problems.append("RAG_RESERVATION_TTL_SECONDS must exceed twice LLM_TIMEOUT_SECONDS")
         if self.environment == "production":
+            if self.llm_provider == "mock":
+                problems.append(
+                    "LLM_PROVIDER=mock is for local demos and cannot be used in production"
+                )
             for name, value in (("CURSOR_SECRET", self.cursor_secret),
                                 ("ADMIN_API_KEY", self.admin_api_key)):  # fmt: skip
                 if name == "ADMIN_API_KEY" and value is None:

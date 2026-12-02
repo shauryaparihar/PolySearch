@@ -199,7 +199,7 @@ describe("pagination", () => {
     await waitFor(() => expect(screen.getAllByTestId("result")).toHaveLength(4));
     expect(pages[0].searchParams.get("cursor")).toBe("cursor-2");
     expect(pages[0].searchParams.get("limit")).toBe("10");
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Título 1", "Título 2", "Título 3", "Título 4"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Título 1", "Título 2", "Título 3", "Título 4"]);
     expect(screen.queryByRole("button", { name: "Load more results" })).toBeNull();
   });
 

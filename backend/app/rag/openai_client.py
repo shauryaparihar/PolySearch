@@ -87,6 +87,10 @@ def build_llm_client(settings):
     """A real client only when answers are enabled and fully configured; otherwise None."""
     if not settings.rag_configured:
         return None
+    if settings.llm_provider == "mock":
+        from app.rag.fake import ExtractiveFakeLLM
+
+        return ExtractiveFakeLLM()
     if settings.llm_provider == "anthropic":
         from app.rag.anthropic_client import AnthropicClient
 

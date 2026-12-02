@@ -103,3 +103,19 @@ def test_settings_accept_anthropic_without_a_base_url_and_build_the_client():
 
 def test_not_configured_builds_nothing():
     assert build_llm_client(Settings(llm_provider="anthropic")) is None
+
+
+def test_mock_provider_needs_no_key_and_is_refused_in_production():
+    from app.rag.fake import ExtractiveFakeLLM
+    from pydantic import ValidationError
+
+    on = Settings(rag_enabled=True, llm_provider="mock")
+    assert on.rag_configured is True and isinstance(build_llm_client(on), ExtractiveFakeLLM)
+    assert Settings(llm_provider="mock").rag_configured is False  # still needs RAG_ENABLED
+    with pytest.raises(ValidationError, match="mock"):
+        Settings(
+            environment="production", llm_provider="mock",
+            database_url="postgresql+psycopg://u:longenoughsecret1234567890abcdef@h/db",
+            cursor_secret="x" * 40, admin_api_key="y" * 40,
+            cors_allowed_origins=["https://app.example"], active_index_path="/x",
+        )  # fmt: skip

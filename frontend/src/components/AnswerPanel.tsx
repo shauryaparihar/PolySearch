@@ -104,7 +104,13 @@ function AnsweredPanel({ response, client }: { response: AnswerResponse; client:
   return (
     <section aria-label="AI answer" className="answer">
       <h2>AI answer</h2>
-      <p className="notice">Generated from the sources listed below. Check them before relying on it.</p>
+      {versions.provider?.startsWith("mock") ? (
+        <p className="notice demo">
+          Demo mode: this text is copied from the sources by a simple program, not written by an AI model, and it may not answer your question.
+        </p>
+      ) : (
+        <p className="notice">Generated from the sources listed below. Check them before relying on it.</p>
+      )}
       <div className="claims">
         {response.claims.map((claim, i) => (
           <p key={i} className="claim">
