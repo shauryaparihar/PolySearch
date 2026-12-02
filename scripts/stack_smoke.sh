@@ -12,6 +12,9 @@ cd "$(dirname "$0")/.."
 export POSTGRES_HOST_PORT="${POSTGRES_HOST_PORT:-5435}"
 export API_HOST_PORT="${API_HOST_PORT:-8001}"
 export FRONTEND_HOST_PORT="${FRONTEND_HOST_PORT:-8081}"
+# Pin the shipped defaults so a developer's own .env (for example RAG_ENABLED=true) cannot change
+# what this check proves: answer mode is off.
+export RAG_ENABLED=false LLM_PROVIDER=openai-compatible LLM_API_KEY= LLM_MODEL= LLM_BASE_URL=
 PROJECT="${COMPOSE_PROJECT:-polysearch_smoke}"
 dc() { docker compose -p "$PROJECT" "$@"; }
 
@@ -53,6 +56,15 @@ search_status=$(curl -s -o /tmp/search.json -w '%{http_code}' -X POST "$API/api/
 [ "$search_status" = 503 ] || fail "search without an index should be 503, got $search_status"
 grep -q INDEX_UNAVAILABLE /tmp/search.json || fail "expected the INDEX_UNAVAILABLE error code"
 grep -qi traceback /tmp/search.json && fail "an error response leaked a traceback"
+
+# Answer mode is off by default: its probe must say so, and the answer endpoint must fail safely.
+rag_status=$(curl -s -o /tmp/ragready.json -w '%{http_code}' "$API/readyz/rag")
+[ "$rag_status" = 503 ] || fail "/readyz/rag should be 503 while answers are off, got $rag_status"
+grep -q '"enabled":false' /tmp/ragready.json || fail "answers should report enabled=false by default"
+answer_status=$(curl -s -o /tmp/answer.json -w '%{http_code}' -X POST "$API/api/v1/answers" \
+  -H 'content-type: application/json' -d '{"question":"What is physics?","languages":["en"]}')
+grep -qi traceback /tmp/answer.json && fail "the answer endpoint leaked a traceback"
+case "$answer_status" in 200|503) ;; *) fail "answers while off should be 200 (fallback) or 503, got $answer_status" ;; esac
 
 [ "$(curl -s -o /tmp/web.html -w '%{http_code}' "$WEB/")" = 200 ] || fail "web UI is not served"
 grep -q 'id="root"' /tmp/web.html || fail "web UI HTML is not the PolySearch app"

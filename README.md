@@ -20,6 +20,9 @@ ranks 1 and 2.
   feedback, privacy-preserving analytics, a React interface, and rate limiting.
 - **Safe re-indexing:** a background job builds, validates and atomically activates a new index
   version; the old one keeps serving until the new one passes every check.
+- **Optional cited answers ("Answer with AI"):** off by default. When switched on, a language model
+  writes a short answer from retrieved Wikipedia passages; every claim must cite a stored passage
+  or the system abstains or falls back to plain search. See [Answer mode](#answer-mode-optional).
 - **Reproducible:** locked dependencies, Docker Compose, versioned data and artifacts, and CI.
 
 ## Results
@@ -77,6 +80,41 @@ flowchart LR
 5. **Update safely:** a reindex job exports the corpus, encodes it, validates it (checksums,
    counts, document mapping, smoke searches, benchmark gate) and only then switches over. A failed
    job changes nothing. A restart serves whichever version PostgreSQL marks active.
+
+## Answer mode (optional)
+
+Search never depends on it. The **Answer with AI** button calls `POST /api/v1/answers`, which
+retrieves passages, asks a model for JSON claims that cite passage labels, and **checks every
+citation against the stored passage text** before showing anything. The page always shows the
+normal search results next to the answer, so the evidence stays visible when the answer is wrong,
+empty or unavailable.
+
+- **Outcomes, always stated in words:** a cited answer; *no answer* (the evidence is too weak or
+  the model abstained); or *AI answer unavailable* with a reason (off, not configured, timeout,
+  rate limit, budget, busy, invalid output, invalid citation).
+- **Providers** (`LLM_PROVIDER`): `openai-compatible` (needs `LLM_BASE_URL`), `anthropic` (Claude,
+  official SDK, needs only a key and model), or `mock`, a free local demo that copies one sentence
+  from the best source. `mock` is refused in production and is **not** an AI model.
+- **Turn it on locally, free:** `RAG_ENABLED=true LLM_PROVIDER=mock`, then restart the API.
+  Real provider: set `RAG_ENABLED=true`, the provider, `LLM_API_KEY`, `LLM_MODEL` in `.env`
+  (never commit it). Check `GET /readyz/rag`.
+- **Cost controls:** a daily token budget with reservations, per-client rate limits, a bounded
+  number of concurrent provider calls, a cache, and a timeout. Prompts and raw provider payloads
+  are not stored; the question text is stored only with an explicit debug setting.
+- **Details, evaluation and failure modes:** [`docs/rag.md`](docs/rag.md).
+
+### What this does and does not guarantee
+
+- A citation proves the quoted passage **exists** and was supplied to the model. It does **not**
+  prove the passage supports the claim; a small constructed check is in
+  [`benchmark/rag/`](benchmark/rag/), and no human review of the model's answers has been done yet.
+- **Prompt injection:** retrieved text is untrusted. Passages are fenced and the model is told to
+  treat them as data, but that only lowers the risk. What actually limits the damage is that the
+  model's output is parsed as JSON, citations must match supplied passages, the displayed answer is
+  rebuilt from verified claims, and the page shows text, not HTML or model-chosen links. A model
+  that obeys an injected instruction still cannot make the page show an uncited claim or a link
+  that is not a stored Wikipedia URL (tested), but it could still write a misleading cited claim.
+- No real hosted model has been evaluated yet. The Claude client has only run against test doubles.
 
 ## Quick start (Docker)
 
@@ -137,9 +175,9 @@ Model, index and decisions: [`docs/model_index_card.md`](docs/model_index_card.m
 ## Tests and CI
 
 ```bash
-REQUIRE_DB=1 pytest                       # 360 backend tests (needs PostgreSQL; uses a fake encoder)
+REQUIRE_DB=1 pytest                       # 696 backend tests (needs PostgreSQL; uses a fake encoder)
 ruff check .
-(cd frontend && npm test && npm run build)  # 68 frontend tests
+(cd frontend && npm test && npm run build)  # 104 frontend tests, incl. an axe-core accessibility scan
 scripts/stack_smoke.sh                    # builds both images, boots the stack, checks probes
 ```
 
@@ -160,6 +198,9 @@ All routes are under `/api/v1`; errors use one safe envelope
 | `GET /suggestions?prefix=` | Autocomplete from article titles (and, only if enabled, popular queries). |
 | `POST /searches/{id}/clicks` | Record a click (idempotent). |
 | `PUT /searches/{id}/feedback/{document_id}` | Mark a result relevant or not relevant. |
+| `POST /answers` | Optional cited answer: `question`, `languages`, optional `retrieval_mode`, `include_search_results`. Returns claims, citations with stored excerpts, or an abstention or fallback reason, plus versions, latency, tokens and cache status. |
+| `PUT /answers/{run_id}/feedback` | Helpful / not helpful, with an optional reason. |
+| `GET /readyz/rag` | Separate readiness probe for answer mode (off by default). |
 | `GET /stats` | Languages, document counts, sources, index version, default mode. |
 | `GET /healthz`, `GET /readyz` | Liveness; readiness (database, migrations, index, artifacts, encoder, document mapping). |
 | `GET /admin/analytics` | Searches, latency, cache hit rate, CTR, feedback (needs `X-Admin-Key`). |
@@ -218,6 +259,7 @@ article, where authorship and history are available.
   server, and nothing has been measured on a hosted deployment.
 - **Old index versions are kept on disk** (no automatic cleanup), and re-index jobs carry over the
   default mode rather than re-selecting it.
+- **Answer mode** is an opt-in extra: single-process answer cache and rate limits, token estimates are approximate, citations are not proof of entailment, and no paid model has been evaluated.
 - **Not deployed**, and not production-hardened (for example, no Content-Security-Policy header yet).
 
 ## Project layout
@@ -239,6 +281,7 @@ depend on it.
 ## More documentation
 
 [`docs/model_index_card.md`](docs/model_index_card.md) ·
+[`docs/rag.md`](docs/rag.md) ·
 [`docs/demo.md`](docs/demo.md) ·
 [`docs/containers.md`](docs/containers.md) ·
 [`docs/load_check.md`](docs/load_check.md) ·

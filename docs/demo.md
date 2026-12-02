@@ -27,3 +27,8 @@ on purpose: the engine is good at concept matching and still returns noise after
    recovers without a restart.
 6. Admin only: `GET /api/v1/admin/analytics` with `X-Admin-Key` shows searches, cache hit
    rate, CTR and feedback; `POST /api/v1/admin/index-jobs` rebuilds and atomically swaps the index.
+7. Optional answer mode (free): start the API with `RAG_ENABLED=true LLM_PROVIDER=mock`, press
+   **Answer with AI**. Point out that the search results stay on screen, that a source opens to
+   its exact stored excerpt, and that the panel says it is demo mode. Then ask nonsense
+   (`zzqx wwvbn`) to show an abstention, and restart without the setting to show the clear
+   "AI answers are not turned on" message. See [`rag.md`](rag.md).
